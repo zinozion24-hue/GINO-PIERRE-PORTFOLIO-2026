@@ -1,0 +1,62 @@
+name: Publish portfolio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare original portfolio
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat portfolio-part-00 portfolio-part-01 portfolio-part-02 portfolio-part-03 portfolio-part-04 > "$RUNNER_TEMP/portfolio.zip"
+          echo "e6ab619295691150316405469f690baa6759f2a8879e62a9bf2dd24b99e7ad3e  $RUNNER_TEMP/portfolio.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/portfolio.zip" -d _site
+          test -f _site/index.html
+          test -f _site/assets/Gino-Pierre-Print-Portfolio.pdf
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path('_site')
+          data = json.loads((root/'portfolio.json').read_text())
+          assert data['uniqueCount'] == 318
+          for project in data['projects']:
+              for artwork in project['artworks']:
+                  for key in ('full', 'thumbnail'):
+                      assert (root/artwork[key]).is_file(), artwork[key]
+          print('Verified all 318 artworks and portfolio assets.')
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
