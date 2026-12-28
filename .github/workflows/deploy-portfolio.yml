@@ -41,7 +41,56 @@ jobs:
               for artwork in project['artworks']:
                   for key in ('full', 'thumbnail'):
                       assert (root/artwork[key]).is_file(), artwork[key]
-          print('Verified all 318 artworks and portfolio assets.')
+          print('Verified all 318 original artworks and portfolio assets.')
+          PY
+      - name: Apply and verify furniture publications update
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ee246803c90da9c7b9ebc6b4f91c853993ad88e041816f730e916d9c0144cdc2  furniture-publications-update.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, json, struct, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          with zipfile.ZipFile('furniture-publications-update.zip') as archive:
+              for name in archive.namelist():
+                  if name.startswith('overlay/'):
+                      path = root / name.removeprefix('overlay/')
+                      assert path.resolve().is_relative_to(root.resolve())
+                      path.parent.mkdir(parents=True, exist_ok=True)
+                      path.write_bytes(archive.read(name))
+              pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+              original = pdf.read_bytes()
+              delta = archive.read('pdf-delta.bin')
+              out = bytearray()
+              i = 0
+              while i < len(delta):
+                  op = delta[i:i+1]
+                  i += 1
+                  if op == b'L':
+                      n = struct.unpack_from('>I', delta, i)[0]
+                      i += 4
+                      out.extend(delta[i:i+n])
+                      i += n
+                  elif op == b'C':
+                      offset, n = struct.unpack_from('>II', delta, i)
+                      i += 8
+                      out.extend(original[offset:offset+n])
+                  else:
+                      raise ValueError('Invalid PDF delta')
+              assert hashlib.sha256(out).hexdigest() == archive.read('pdf-sha256.txt').decode().strip()
+              pdf.write_bytes(out)
+          data = json.loads((root/'portfolio.json').read_text())
+          assert data['uniqueCount'] == 323
+          assert len({a['id'] for p in data['projects'] for a in p['artworks']}) == 323
+          furniture = next(p for p in data['projects'] if p['title'] == 'Furniture publications')
+          assert len(furniture['artworks']) == 6 and furniture['coverArtworkId'] == 'N110'
+          assert [a['id'] for a in furniture['artworks'][1:]] == ['FURN-PUB-2025-05','FURN-PUB-2025-19','FURN-PUB-2025-21','FURN-PUB-2025-31','FURN-PUB-2025-32']
+          for project in data['projects']:
+              for artwork in project['artworks']:
+                  for key in ('full', 'thumbnail'):
+                      assert (root/artwork[key]).is_file(), artwork[key]
+          print('Verified 323 artworks and updated printable PDF.')
           PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
