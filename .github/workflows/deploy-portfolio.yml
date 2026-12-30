@@ -306,6 +306,203 @@ jobs:
                       assert (root/artwork[key]).is_file(), artwork[key]
           print('Verified 338 artworks and updated printable PDF.')
           PY
+      - name: Apply smartphone and tablet layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > _site/mobile.css <<'MOBILECSS'
+          /* Responsive portfolio: independent overrides, desktop edition unchanged. */
+          .mobile-menu-button,.mobile-swipe-hint{display:none}
+          @media(max-width:900px){
+            html{scroll-padding-top:80px}
+            .site-header .header-inner{min-height:66px;height:auto;padding:10px 0;gap:12px}
+            .site-header.mobile-nav-ready .header-inner{flex-wrap:nowrap}
+            .site-header .mobile-menu-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:9px 14px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:.88rem;font-weight:700}
+            .mobile-menu-icon{width:18px;height:12px;border-block:2px solid currentColor;position:relative}
+            .mobile-menu-icon::before{content:"";position:absolute;left:0;right:0;top:3px;height:2px;background:currentColor}
+            .mobile-menu-button[aria-expanded="true"] .mobile-menu-icon{border:0;height:18px}
+            .mobile-menu-button[aria-expanded="true"] .mobile-menu-icon::before,.mobile-menu-button[aria-expanded="true"] .mobile-menu-icon::after{content:"";position:absolute;top:8px;left:0;right:0;height:2px;background:currentColor;transform:rotate(45deg)}
+            .mobile-menu-button[aria-expanded="true"] .mobile-menu-icon::after{transform:rotate(-45deg)}
+            .site-header.mobile-nav-ready nav{display:none;position:absolute;top:100%;left:0;right:0;max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px);overflow-y:auto;padding:10px max(16px,calc((100vw - 850px)/2)) 18px;flex-direction:column;align-items:stretch;gap:5px;background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 12px 25px #12344f25}
+            .site-header.mobile-nav-ready .mobile-menu-button[aria-expanded="true"] + nav{display:flex}
+            .site-header.mobile-nav-ready nav > a{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 12px;color:var(--ink);border-radius:5px;font-size:1rem;white-space:normal}
+            .site-header.mobile-nav-ready nav > a:hover,.site-header.mobile-nav-ready nav > a:focus-visible{background:#e4f3fa;color:var(--ink)}
+            .site-header.mobile-nav-ready nav > .header-download{background:var(--accent);color:var(--deep);margin-top:6px;padding:10px 12px}
+            .site-header.mobile-nav-ready .nav-pdf{display:inline-block;margin-left:auto;color:inherit}
+            .site-header .brand-mark{display:grid;flex-shrink:0}
+            .work-chapter .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+            .work-chapter .filter{clip-path:none;border-radius:6px;min-width:0;min-height:52px;padding:12px;font-size:clamp(.85rem,2.3vw,1.05rem);line-height:1.25;overflow-wrap:anywhere}
+            .subfilter,.display-option,.studio-controls button,.studio-view-button,.folder-open,.fireworks-replay{min-height:44px}
+            .folder-open{padding:9px 18px}
+            .folder-preview-label{font-size:clamp(.82rem,1.7cqw,1rem)}
+            .gallery-toolbar{flex-wrap:wrap}
+            .gallery,.studio-layout,.studio-heading,.viewer-body{min-width:0}
+            .card-information h3,.viewer-header h2,.viewer-details h3{overflow-wrap:anywhere}
+            .studio-stage-hint{opacity:1;translate:none}
+            .lightbox{position:fixed;inset:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;border:0;overflow-y:auto;overscroll-behavior:contain}
+            .viewer{padding:0 18px 24px}
+            .viewer-header{position:sticky;top:0;z-index:2;align-items:center;gap:12px;padding:14px 0;margin-bottom:14px;background:var(--paper)}
+            .viewer-header > div{min-width:0}
+            .viewer-header h2{font-size:clamp(1.15rem,3.5vw,1.75rem)}
+            .viewer-category{font-size:.76rem}
+            .close-button{min-height:44px;flex-shrink:0;padding:8px 10px}
+            .viewer-body{grid-template-columns:minmax(0,1fr);gap:14px}
+            .artwork-stage{height:min(55vh,620px);height:min(55dvh,620px);min-height:170px;padding:8px;touch-action:pan-y pinch-zoom}
+            .artwork-stage img{object-fit:contain;max-width:100%;max-height:100%}
+            .viewer-controls{gap:8px;padding-top:10px}
+            .viewer-button{min-height:44px;min-width:84px;padding:8px 10px;border-radius:5px}
+            .viewer-details{min-width:0;padding:6px 0 0}
+            .viewer-details > a{display:inline-flex;align-items:center;min-height:44px}
+            .viewer-thumbnails{display:flex;overflow-x:auto;gap:8px;padding:4px 2px 10px;margin-top:12px;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+            .viewer-thumb{width:82px;flex:0 0 82px;scroll-snap-align:start}
+          }
+          @media(max-width:580px){
+            .shell,.studio-shell{width:calc(100% - 32px)}
+            .cover-artboard{aspect-ratio:1000/1300;min-height:430px}
+            .reference-cover h1{top:3.5%;font-size:21.5cqw}
+            .cover-identity{top:20%;right:6%;max-width:48%}
+            .cover-identity h2{font-size:6.3cqw;line-height:.88}
+            .cover-identity p{font-size:clamp(.75rem,3cqw,1rem)}
+            .cover-tagline{top:22%;bottom:auto;left:6%;font-size:clamp(.82rem,3.4cqw,1.15rem);line-height:1.12}
+            .cover-date{top:33%;left:6%;width:88%;transform:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;min-height:44px;font-size:clamp(.75rem,3.3cqw,.95rem);border-radius:6px}
+            .cover-date .card-rule{display:none}
+            .cover-date > span:last-child{gap:5px}
+            .cover-folder-back{top:57%;left:14%;width:72%;height:27%;border-radius:9px}
+            .cover-folder-paper{top:63%;left:17%;right:17%;height:18%}
+            .cover-folder-front{left:10%;right:10%;bottom:16%;height:23%;border-radius:9px;clip-path:polygon(0 0,100% 0,97% 100%,3% 100%)}
+            .folder-peek{top:62.5%}
+            .folder-sheet{width:33cqw;height:25.95cqw;border:1px solid #2aa8c6;border-radius:4px;padding:3cqw 1cqw 1cqw}
+            .folder-sheet::before{width:1.05cqw;height:1.05cqw;top:1cqw;left:1.2cqw;box-shadow:1.65cqw 0 #e7be42,3.3cqw 0 #61b97a}
+            .folder-sheet-left{--paper-x:-28cqw;--paper-angle:-5deg}
+            .folder-sheet-right{--paper-x:28cqw;--paper-angle:5deg}
+            .folder-preview-label{top:27%;font-size:clamp(.85rem,3.4cqw,1.1rem)}
+            .folder-open{bottom:17.5%;font-size:clamp(.82rem,3.5cqw,1rem);min-height:44px}
+            .cover-disciplines{top:auto;bottom:2.5%;left:4%;right:4%;width:auto;transform:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--ink);padding:5px 6px;border-radius:8px;font-size:clamp(.7rem,2.9cqw,.91rem)}
+            .cover-disciplines a{justify-content:center;text-align:center;white-space:normal;min-height:44px;line-height:1.2;gap:3px;padding:3px}
+            .cover-disciplines a > span{display:none}
+            .intro-label{flex-wrap:wrap;gap:9px;margin-bottom:20px}
+            .intro-label h2{padding:9px 16px}
+            .reference-running{font-size:.58rem;gap:4px}
+            .metric-circle{padding:5px;min-width:0}
+            .metric-circle strong{font-size:clamp(1.85rem,8vw,3.2rem)}
+            .metric-circle span{font-size:clamp(.57rem,2.7vw,.75rem);line-height:1.15;overflow-wrap:normal}
+            .work-chapter .section-heading h2{font-size:clamp(2.3rem,10vw,3.25rem)}
+            .gallery:not(.contact-sheet),.gallery.press-gallery:not(.contact-sheet){grid-template-columns:minmax(0,1fr)}
+            .gallery.contact-sheet,.gallery.contact-sheet.press-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+            .card-information{min-width:0}
+            .viewer{padding:0 12px 24px}
+          }
+          @media(max-width:900px) and (pointer:coarse){
+            .mobile-swipe-hint:not([hidden]){display:block;text-align:center;font-size:.75rem;color:var(--muted);margin-top:8px}
+          }
+          @media(max-width:900px) and (max-height:480px) and (orientation:landscape){
+            .artwork-stage{height:48dvh;min-height:125px}
+            .viewer-header{padding:6px 0;margin-bottom:8px}
+          }
+          MOBILECSS
+          cat > _site/mobile.js <<'MOBILEJS'
+          /* Smartphone and tablet controls. Existing archive/data remain untouched. */
+          (() => {
+            "use strict";
+            const compact = matchMedia("(max-width: 900px)");
+            const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+            const header = document.querySelector(".site-header");
+            const nav = header?.querySelector("nav");
+            if (header && nav) {
+              nav.id = "portfolio-main-nav";
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "mobile-menu-button";
+              button.setAttribute("aria-controls", nav.id);
+              button.setAttribute("aria-expanded", "false");
+              button.innerHTML = '<span class="mobile-menu-icon" aria-hidden="true"></span><span>Menu</span>';
+              nav.before(button);
+              header.classList.add("mobile-nav-ready");
+              const expanded = () => button.getAttribute("aria-expanded") === "true";
+              const show = (open, focusButton = false) => {
+                button.setAttribute("aria-expanded", String(open));
+                button.lastElementChild.textContent = open ? "Close" : "Menu";
+                if (focusButton) button.focus();
+              };
+              button.addEventListener("click", () => show(!expanded()));
+              nav.addEventListener("click", (event) => {
+                if (event.target.closest("a")) show(false);
+              });
+              document.addEventListener("pointerdown", (event) => {
+                if (expanded() && !header.contains(event.target)) show(false);
+              });
+              document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape" && expanded()) {
+                  show(false, true);
+                }
+              });
+              compact.addEventListener("change", () => show(false));
+            }
+            const viewer = document.getElementById("lightbox");
+            const stage = viewer?.querySelector(".artwork-stage");
+            const strip = document.getElementById("viewer-thumbnails");
+            const prev = document.getElementById("prev-art");
+            const next = document.getElementById("next-art");
+            if (!viewer || !stage || !strip || !prev || !next) return;
+            const hint = document.createElement("p");
+            hint.className = "mobile-swipe-hint";
+            hint.textContent = "Swipe left or right to browse artworks";
+            hint.hidden = true;
+            viewer.querySelector(".viewer-controls").after(hint);
+            let start = null;
+            stage.addEventListener("touchstart", (event) => {
+              const t = event.touches[0];
+              start = compact.matches && event.touches.length === 1 &&
+                (window.visualViewport?.scale || 1) <= 1.02
+                ? {x:t.clientX, y:t.clientY, id:t.identifier} : null;
+            }, {passive:true});
+            stage.addEventListener("touchmove", (event) => {
+              if (event.touches.length !== 1) start = null;
+            }, {passive:true});
+            stage.addEventListener("touchcancel", () => { start = null; }, {passive:true});
+            stage.addEventListener("touchend", (event) => {
+              if (!start || !viewer.open || !compact.matches) { start = null; return; }
+              const t = Array.from(event.changedTouches).find(t => t.identifier === start.id);
+              const dx = t ? t.clientX - start.x : 0;
+              const dy = t ? t.clientY - start.y : 0;
+              start = null;
+              if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+              const control = dx < 0 ? next : prev;
+              if (!control.disabled) control.click();
+            }, {passive:true});
+            // Keep the active thumbnail visible without scrolling the viewer vertically.
+            const update = () => {
+              hint.hidden = !viewer.open || (prev.disabled && next.disabled);
+              if (!viewer.open || !compact.matches) return;
+              const item = strip.querySelector('[aria-current="true"]');
+              if (!item) return;
+              const bounds = strip.getBoundingClientRect(), target = item.getBoundingClientRect();
+              if (target.left < bounds.left || target.right > bounds.right) {
+                strip.scrollTo({left:strip.scrollLeft + target.left - bounds.left - 2,
+                  behavior:reduced.matches ? "instant" : "smooth"});
+              }
+            };
+            new MutationObserver(update).observe(strip,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-current"]});
+            new MutationObserver(() => {
+              if (viewer.open && compact.matches) { viewer.scrollTop = 0; strip.scrollLeft = 0; }
+              update();
+            }).observe(viewer,{attributes:true,attributeFilter:["open"]});
+            compact.addEventListener("change", update);
+          })();
+          MOBILEJS
+          python - <<'PY'
+          from pathlib import Path
+          page = Path('_site/index.html')
+          html = page.read_text()
+          for before, after in [
+              ('<link rel="stylesheet" href="studio.css">', '<link rel="stylesheet" href="studio.css">\n<link rel="stylesheet" href="mobile.css?v=1">'),
+              ('<script src="folder-preview.js" defer></script>', '<script src="folder-preview.js" defer></script>\n<script src="mobile.js?v=1" defer></script>'),
+          ]:
+              assert html.count(before) == 1, before
+              html = html.replace(before, after)
+          page.write_text(html)
+          PY
+          node --check _site/mobile.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
