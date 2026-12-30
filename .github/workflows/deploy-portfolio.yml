@@ -145,6 +145,59 @@ jobs:
                       assert (root/artwork[key]).is_file(), artwork[key]
           print('Verified 327 artworks and updated printable PDF.')
           PY
+      - name: Apply and verify second Christmas brochure update
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "0b1a47cc6d6591da3056e63622cb148a338b79c53e2ee54c255bba05d39d18a5  xmas-brochure-02-update.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, json, struct, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          with zipfile.ZipFile('xmas-brochure-02-update.zip') as archive:
+              for name in archive.namelist():
+                  if name.startswith('overlay/'):
+                      path = root / name.removeprefix('overlay/')
+                      assert path.resolve().is_relative_to(root.resolve())
+                      path.parent.mkdir(parents=True, exist_ok=True)
+                      path.write_bytes(archive.read(name))
+              pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+              original = pdf.read_bytes()
+              delta = archive.read('pdf-delta.bin')
+              out = bytearray()
+              i = 0
+              while i < len(delta):
+                  op = delta[i:i+1]
+                  i += 1
+                  if op == b'L':
+                      n = struct.unpack_from('>I', delta, i)[0]
+                      i += 4
+                      out.extend(delta[i:i+n])
+                      i += n
+                  elif op == b'C':
+                      offset, n = struct.unpack_from('>II', delta, i)
+                      i += 8
+                      out.extend(original[offset:offset+n])
+                  else:
+                      raise ValueError('Invalid PDF delta')
+              assert hashlib.sha256(out).hexdigest() == archive.read('pdf-sha256.txt').decode().strip()
+              pdf.write_bytes(out)
+          data = json.loads((root/'portfolio.json').read_text())
+          assert data['uniqueCount'] == 333
+          assert len({a['id'] for p in data['projects'] for a in p['artworks']}) == 333
+          brochure = next(p for p in data['projects'] if p['title'] == 'X Mas Brochure 02')
+          assert len(brochure['artworks']) == 11 and brochure['coverArtworkId'] == 'XMAS-BRO-02-01'
+          assert [a['id'] for a in brochure['artworks']] == [f'XMAS-BRO-02-{n:02}' for n in range(1, 12)]
+          assert not {'Z0139', 'Z0140', 'Z0141', 'Z0142', 'Z0143'} & {a['id'] for p in data['projects'] for a in p['artworks']}
+          for old_id in ('z0139', 'z0140', 'z0141', 'z0142', 'z0143'):
+              for folder in ('artwork', 'thumbnails'):
+                  (root/'assets'/folder/f'{old_id}.webp').unlink(missing_ok=True)
+          for project in data['projects']:
+              for artwork in project['artworks']:
+                  for key in ('full', 'thumbnail'):
+                      assert (root/artwork[key]).is_file(), artwork[key]
+          print('Verified 333 artworks and updated printable PDF.')
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
