@@ -503,6 +503,47 @@ jobs:
           page.write_text(html)
           PY
           node --check _site/mobile.js
+      - name: Replace anniversary collateral page 04
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "e0baf66d1f1b794d3380502aa5dc771a132d3b855fae7eeaba3cd1551f6cd7f5  anniversary-billboard-update.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          datafile = root/'portfolio.json'
+          data = json.loads(datafile.read_text())
+          full = 'assets/artwork/z0004-billboard.webp'
+          thumb = 'assets/thumbnails/z0004-billboard.webp'
+          with zipfile.ZipFile('anniversary-billboard-update.zip') as archive:
+              meta = json.loads(archive.read('metadata.json'))
+              matches = [(p, a) for p in data['projects'] for a in p['artworks'] if a['id'] == 'Z0004']
+              assert {p['id'] for p,a in matches} == {'cat-1-002', 'cat-5-068'} and len(matches) == 2
+              for p, a in matches:
+                  assert a['caption'] == 'Anniversary collateral · page 04'
+                  assert a['full'] == 'assets/artwork/z0004.webp'
+                  assert a['thumbnail'] == 'assets/thumbnails/z0004.webp'
+                  a.update(full=full, thumbnail=thumb, width=meta['width'], height=meta['height'])
+              (root/full).write_bytes(archive.read('artwork.webp'))
+              (root/thumb).write_bytes(archive.read('thumbnail.webp'))
+              pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+              original = pdf.read_bytes()
+              assert hashlib.sha256(original).hexdigest() == meta['sourcePdfSha256']
+              updated = original + archive.read('pdf-suffix.bin')
+              assert hashlib.sha256(updated).hexdigest() == meta['outputPdfSha256']
+              pdf.write_bytes(updated)
+          datafile.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+          assert data['uniqueCount'] == 338
+          assert len({a['id'] for p in data['projects'] for a in p['artworks']}) == 338
+          for p in data['projects']:
+              for a in p['artworks']:
+                  for k in ('full', 'thumbnail'):
+                      assert (root/a[k]).is_file(), a[k]
+          (root/'assets/artwork/z0004.webp').unlink()
+          (root/'assets/thumbnails/z0004.webp').unlink()
+          print('Verified the two page 04 references and the revised print portfolio; 338 artworks retained.')
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
@@ -520,3 +561,4 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
