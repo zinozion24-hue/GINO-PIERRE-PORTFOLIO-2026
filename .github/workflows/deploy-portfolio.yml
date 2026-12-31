@@ -550,6 +550,47 @@ jobs:
           (root/'assets/thumbnails/z0004.webp').write_bytes((root/thumb).read_bytes())
           print('Verified the two page 04 references and the revised print portfolio; 338 artworks retained.')
           PY
+      - name: Remove measurement labels from anniversary POS artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "293c1f83dd361b7c85484c3801d4555ff421d8766fcbdd4e86946e183995bd9d  anniversary-dimensions-update.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+          with zipfile.ZipFile('anniversary-dimensions-update.zip') as z:
+              metadata = json.loads(z.read('metadata.json'))
+              src = pdf.read_bytes()
+              assert hashlib.sha256(src).hexdigest() == metadata['sourcePdfSha256']
+              assert hashlib.sha256((root/'portfolio.json').read_bytes()).hexdigest() == metadata['sourceJsonSha256']
+              old = json.loads((root/'portfolio.json').read_text())
+              new = json.loads(z.read('overlay/portfolio.json'))
+              old_refs = [(p['id'],a['id']) for p in old['projects'] for a in p['artworks']]
+              new_refs = [(p['id'],a['id']) for p in new['projects'] for a in p['artworks']]
+              assert old_refs == new_refs
+              assert len(set(a['id'] for p in new['projects'] for a in p['artworks'])) == 338
+              updated = src + z.read('pdf-suffix.bin')
+              assert hashlib.sha256(updated).hexdigest() == metadata['outputPdfSha256']
+              for name in z.namelist():
+                  if not name.startswith('overlay/'):
+                      continue
+                  rel = Path(name.removeprefix('overlay/'))
+                  assert not rel.is_absolute() and '..' not in rel.parts
+                  target = root/rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(z.read(name))
+              pdf.write_bytes(updated)
+              for p in new['projects']:
+                  for a in p['artworks']:
+                      for key in ('full','thumbnail'):
+                          assert (root/a[key]).is_file(), a[key]
+                      if a['id'] in metadata['updatedIds']:
+                          assert a['full'].endswith('-clean.webp') and a['thumbnail'].endswith('-clean.webp')
+              assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
+              print('All six cleaned artworks, thumbnails and print PDF verified. 338 artworks retained.')
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
