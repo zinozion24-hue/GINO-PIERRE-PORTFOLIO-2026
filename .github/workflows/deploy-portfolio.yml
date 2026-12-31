@@ -534,14 +534,20 @@ jobs:
               assert hashlib.sha256(updated).hexdigest() == meta['outputPdfSha256']
               pdf.write_bytes(updated)
           datafile.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+          (root/'portfolio-data.js').write_text('window.PORTFOLIO_DATA = '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+';\n')
+          index = root/'index.html'
+          html = index.read_text()
+          assert html.count('?v=major-promo-01') >= 3
+          index.write_text(html.replace('?v=major-promo-01','?v=anniversary-billboard-04'))
           assert data['uniqueCount'] == 338
           assert len({a['id'] for p in data['projects'] for a in p['artworks']}) == 338
           for p in data['projects']:
               for a in p['artworks']:
                   for k in ('full', 'thumbnail'):
                       assert (root/a[k]).is_file(), a[k]
-          (root/'assets/artwork/z0004.webp').unlink()
-          (root/'assets/thumbnails/z0004.webp').unlink()
+          # Retain compatible asset URLs for any previously cached page.
+          (root/'assets/artwork/z0004.webp').write_bytes((root/full).read_bytes())
+          (root/'assets/thumbnails/z0004.webp').write_bytes((root/thumb).read_bytes())
           print('Verified the two page 04 references and the revised print portfolio; 338 artworks retained.')
           PY
       - name: Configure Pages
