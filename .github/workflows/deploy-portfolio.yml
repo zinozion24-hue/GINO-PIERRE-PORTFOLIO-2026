@@ -868,6 +868,53 @@ jobs:
               assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
               print('Cucineli kitchen artwork and print PDF verified. 339 artworks retained.')
           PY
+      - name: Add Chinese New Year 2026 collection
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "328133a5668b1f9f4a9b048753c5604b658137865aad6947c38b8dad979828cf  chinese-new-year-2026-update.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+          with zipfile.ZipFile('chinese-new-year-2026-update.zip') as z:
+              metadata = json.loads(z.read('metadata.json'))
+              src = pdf.read_bytes()
+              assert hashlib.sha256(src).hexdigest() == metadata['sourcePdfSha256']
+              assert hashlib.sha256((root/'portfolio.json').read_bytes()).hexdigest() == metadata['sourceJsonSha256']
+              old = json.loads((root/'portfolio.json').read_text())
+              new = json.loads(z.read('overlay/portfolio.json'))
+              old_refs = [(p['id'],a['id']) for p in old['projects'] for a in p['artworks']]
+              new_refs = [(p['id'],a['id']) for p in new['projects'] for a in p['artworks']]
+              assert [r for r in new_refs if r[1] not in metadata['updatedIds']] == old_refs
+              assert [r for r in new_refs if r[1] in metadata['updatedIds']] == [('cat-2-cny-2026', a) for a in metadata['updatedIds']]
+              assert len(set(a['id'] for p in new['projects'] for a in p['artworks'])) == 345
+              updated = src + z.read('pdf-suffix.bin')
+              assert hashlib.sha256(updated).hexdigest() == metadata['outputPdfSha256']
+              for name in z.namelist():
+                  if not name.startswith('overlay/'):
+                      continue
+                  rel = Path(name.removeprefix('overlay/'))
+                  assert not rel.is_absolute() and '..' not in rel.parts
+                  target = root/rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(z.read(name))
+              for old_path, new_path in metadata.get('aliases',{}).items():
+                  dest, src_path = Path(old_path), Path(new_path)
+                  assert not dest.is_absolute() and '..' not in dest.parts
+                  assert not src_path.is_absolute() and '..' not in src_path.parts
+                  (root/dest).write_bytes((root/src_path).read_bytes())
+              pdf.write_bytes(updated)
+              for p in new['projects']:
+                  for a in p['artworks']:
+                      for key in ('full','thumbnail'):
+                          assert (root/a[key]).is_file(), a[key]
+                      if a['id'] in metadata['updatedIds']:
+                          assert a['full'].endswith(a['id'].lower()+'.webp') and a['thumbnail'].endswith(a['id'].lower()+'.webp')
+              assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
+              print('Chinese New Year 2026 collection and print PDF verified. 345 artworks retained.')
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
