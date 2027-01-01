@@ -915,6 +915,54 @@ jobs:
               assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
               print('Chinese New Year 2026 collection and print PDF verified. 345 artworks retained.')
           PY
+      - name: Replace Chinese New Year campaign cover
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "7d6a39bcc0301788dc7c83355f7c97978f92db20335b62ffe311758dd1e9be40  chinese-new-year-cover-update.zip" | sha256sum --check
+          python - <<'PYCODE'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          with zipfile.ZipFile('chinese-new-year-cover-update.zip') as z:
+              m = json.loads(z.read('metadata.json'))
+              src = pdf.read_bytes()
+              assert sha(src) == m['sourcePdfSha256']
+              original = (root/'portfolio.json').read_bytes()
+              assert sha(original) == m['sourceJsonSha256']
+              old = json.loads(original)
+              new = json.loads(z.read('overlay/portfolio.json'))
+              assert old['uniqueCount'] == new['uniqueCount'] == 345
+              c = next(p for p in old['projects'] if p['id']=='cat-2-cny-2026')
+              n = next(p for p in new['projects'] if p['id']=='cat-2-cny-2026')
+              assert c['artworks'][0]['id'] == n['artworks'][0]['id'] == 'CNY2026-01'
+              assert len(c['artworks']) == len(n['artworks']) == 6
+              c['artworks'][0] = n['artworks'][0]
+              assert old == new
+              assert sha(z.read('overlay/'+m['newPaths'][0])) == m['coverSha256']
+              updated = src + z.read('pdf-suffix.bin')
+              assert sha(updated) == m['outputPdfSha256']
+              for name in z.namelist():
+                  if name.startswith('overlay/'):
+                      rel = Path(name.removeprefix('overlay/'))
+                      assert not rel.is_absolute() and '..' not in rel.parts
+                      dest = root/rel
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(name))
+              for path in m['oldPaths']:
+                  rel = Path(path)
+                  assert not rel.is_absolute() and '..' not in rel.parts
+                  (root/rel).unlink()
+              pdf.write_bytes(updated)
+              assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
+              for p in new['projects']:
+                  for a in p['artworks']:
+                      for key in ('full','thumbnail'):
+                          assert (root/a[key]).is_file(), a[key]
+              print('Revised Chinese New Year cover and updated PDF verified; 345 artworks retained.')
+          PYCODE
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
