@@ -775,6 +775,52 @@ jobs:
               assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
               print('Major campaign artwork 02, thumbnails and print PDF verified. 338 artworks retained.')
           PY
+      - name: Replace two major promotional campaign artworks
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "7c6b7a3161c7f695664184e37934aff7f1849fe062e0ae4d179da19606f2b154  major-promo-06-effendi-update.zip" | sha256sum --check
+          python - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+          with zipfile.ZipFile('major-promo-06-effendi-update.zip') as z:
+              metadata = json.loads(z.read('metadata.json'))
+              src = pdf.read_bytes()
+              assert hashlib.sha256(src).hexdigest() == metadata['sourcePdfSha256']
+              assert hashlib.sha256((root/'portfolio.json').read_bytes()).hexdigest() == metadata['sourceJsonSha256']
+              old = json.loads((root/'portfolio.json').read_text())
+              new = json.loads(z.read('overlay/portfolio.json'))
+              old_refs = [(p['id'],a['id']) for p in old['projects'] for a in p['artworks']]
+              new_refs = [(p['id'],a['id']) for p in new['projects'] for a in p['artworks']]
+              assert old_refs == new_refs
+              assert len(set(a['id'] for p in new['projects'] for a in p['artworks'])) == 338
+              updated = src + z.read('pdf-suffix.bin')
+              assert hashlib.sha256(updated).hexdigest() == metadata['outputPdfSha256']
+              for name in z.namelist():
+                  if not name.startswith('overlay/'):
+                      continue
+                  rel = Path(name.removeprefix('overlay/'))
+                  assert not rel.is_absolute() and '..' not in rel.parts
+                  target = root/rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(z.read(name))
+              for old_path, new_path in metadata['aliases'].items():
+                  dest, src_path = Path(old_path), Path(new_path)
+                  assert not dest.is_absolute() and '..' not in dest.parts
+                  assert not src_path.is_absolute() and '..' not in src_path.parts
+                  (root/dest).write_bytes((root/src_path).read_bytes())
+              pdf.write_bytes(updated)
+              for p in new['projects']:
+                  for a in p['artworks']:
+                      for key in ('full','thumbnail'):
+                          assert (root/a[key]).is_file(), a[key]
+                      if a['id'] in metadata['updatedIds']:
+                          assert a['full'].endswith(('-kado-campaign.webp','-dubai-anniversary.webp')) and a['thumbnail'].endswith(('-kado-campaign.webp','-dubai-anniversary.webp'))
+              assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
+              print('Major campaign artwork 06 and Dubai artwork, thumbnails and print PDF verified. 338 artworks retained.')
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
