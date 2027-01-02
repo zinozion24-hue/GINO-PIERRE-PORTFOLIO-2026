@@ -963,6 +963,54 @@ jobs:
                           assert (root/a[key]).is_file(), a[key]
               print('Revised Chinese New Year cover and updated PDF verified; 345 artworks retained.')
           PYCODE
+      - name: Add Philips Easter artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "2d4e707c2a5eba7c566cb9bc4d29d1456c7c868d1561eeba0c4f2ea7f96645a6  easter-philips-update.zip" | sha256sum --check
+          python - <<'PYCODE'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          root = Path('_site')
+          pdf = root/'assets/Gino-Pierre-Print-Portfolio.pdf'
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          with zipfile.ZipFile('easter-philips-update.zip') as z:
+              m = json.loads(z.read('metadata.json'))
+              src = pdf.read_bytes()
+              assert sha(src) == m['sourcePdfSha256']
+              original = (root/'portfolio.json').read_bytes()
+              assert sha(original) == m['sourceJsonSha256']
+              old = json.loads(original)
+              new = json.loads(z.read('overlay/portfolio.json'))
+              assert old['uniqueCount'] == 345 and new['uniqueCount'] == 346
+              c = next(p for p in old['projects'] if p['id']=='cat-2-022')
+              n = next(p for p in new['projects'] if p['id']=='cat-2-022')
+              assert len(c['artworks']) == 1 and len(n['artworks']) == 2
+              assert n['artworks'][0] == c['artworks'][0]
+              a = n['artworks'][1]
+              assert a['id'] == m['artworkId'] and [a['full'],a['thumbnail']] == m['newPaths']
+              c['artworks'].append(a)
+              old['uniqueCount'] = 346
+              assert old == new
+              assert len(set(a['id'] for p in new['projects'] for a in p['artworks'])) == 346
+              assert sha(z.read('overlay/'+a['full'])) == m['artSha256']
+              updated = src + z.read('pdf-suffix.bin')
+              assert sha(updated) == m['outputPdfSha256']
+              for name in z.namelist():
+                  if name.startswith('overlay/'):
+                      rel = Path(name.removeprefix('overlay/'))
+                      assert not rel.is_absolute() and '..' not in rel.parts
+                      dest = root/rel
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      dest.write_bytes(z.read(name))
+              pdf.write_bytes(updated)
+              assert (root/'portfolio-data.js').read_text() == 'window.PORTFOLIO_DATA = '+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
+              for p in new['projects']:
+                  for a in p['artworks']:
+                      for key in ('full','thumbnail'):
+                          assert (root/a[key]).is_file(), a[key]
+              print('New Easter Philips artwork added, previous cover retained, updated PDF and all 346 artworks verified.')
+          PYCODE
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload website
